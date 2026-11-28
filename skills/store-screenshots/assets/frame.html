@@ -1,0 +1,300 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { overflow: hidden; background: #000; }
+  #frame { position: relative; overflow: hidden; -webkit-font-smoothing: antialiased; }
+  .copy { position: absolute; z-index: 5; }
+  .eyebrow { font-weight: 700; letter-spacing: .18em; text-transform: uppercase; }
+  .headline { font-weight: 800; letter-spacing: -0.025em; line-height: 1.04; }
+  .headline em { font-style: normal; }
+  .sub { font-weight: 500; line-height: 1.38; }
+  .device { position: absolute; z-index: 2; background: #0A0A0C; box-shadow: 0 0 0 2px #2B2F38 inset, 0 60px 120px rgba(0,0,0,.45), 0 20px 40px rgba(0,0,0,.35); }
+  .device::before { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 3px #3A3F4A, 0 0 0 5px #15171C; pointer-events: none; }
+  .screen { position: absolute; overflow: hidden; }
+  .screen img.shot { position: absolute; left: 0; width: 100%; }
+  .island { position: absolute; background: #000; z-index: 4; }
+  .status { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; justify-content: space-between; font-weight: 700; z-index: 3; }
+  .status svg { display: block; }
+  .pop { position: absolute; z-index: 6; overflow: hidden; box-shadow: 0 50px 90px rgba(3,14,38,.45), 0 12px 28px rgba(3,14,38,.28); }
+  .pop img, .crop img { position: absolute; }
+</style>
+</head>
+<body>
+<div id="frame"></div>
+<script>
+// Renders one store screenshot: ?c=<config, default config.json>&v=<variant>&f=<frame, 1-based>&p=ios|android&w=<px>&h=<px>
+const P = new URLSearchParams(location.search);
+const W = +(P.get('w') || 1290), H = +(P.get('h') || 2796);
+const idx = +(P.get('f') || 1) - 1;
+const android = P.get('p') === 'android';
+const short = H / W < 2;
+const u = W / 1290;
+const px = n => n + 'px';
+const pick = (pair) => Array.isArray(pair) ? pair[short ? 1 : 0] : pair;
+const frame = document.getElementById('frame');
+frame.style.width = px(W); frame.style.height = px(H);
+
+const BRAND_DEFAULTS = {
+  primary: '#3D5AFE', accent: '#AFC0FF', deep: '#0E1440', paper: '#F2F3F8', night: '#08090B',
+  panorama: ['#070B26', '#141E5C', '#2A3FB8'],
+};
+
+function el(tag, style, html, cls) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (style) Object.assign(e.style, style);
+  if (html != null) e.innerHTML = html;
+  return e;
+}
+const text = (t) => typeof t === 'string' ? t : (android ? t.android : t.ios) ?? t.ios ?? t.android;
+
+async function loadMeta(src) {
+  // onload rather than decode(): decode() never settles under headless Chrome's virtual time.
+  const img = await new Promise((resolve, reject) => {
+    const i = new Image();
+    i.onload = () => resolve(i);
+    i.onerror = () => reject(new Error(`cannot load ${src}`));
+    i.src = src;
+  });
+  // The top-left pixel is the screen's background; it fills the drawn status bar and masked spots.
+  const c = document.createElement('canvas');
+  c.width = 8; c.height = 8;
+  const g = c.getContext('2d');
+  g.drawImage(img, 0, 0, 8, 8, 0, 0, 8, 8);
+  let bg = '#FFFFFF', dark = false;
+  try {
+    const [r, gr, b] = g.getImageData(2, 2, 1, 1).data;
+    bg = `rgb(${r},${gr},${b})`;
+    dark = (0.299 * r + 0.587 * gr + 0.114 * b) / 255 < 0.45;
+  } catch (_) { /* tainted canvas: render.sh passes --allow-file-access-from-files */ }
+  return { w: img.naturalWidth, h: img.naturalHeight, bg, dark };
+}
+
+function statusBar(sW, sbh, ink) {
+  return `<div class="status" style="height:${sbh}px;padding:0 ${sW*(android?0.07:0.11)}px;font-size:${sW*(android?0.036:0.04)}px;padding-top:${android?0:sbh*0.08}px;color:${ink}">
+    <span>9:41</span>
+    <span style="display:flex;gap:${sW*0.014}px;align-items:center">
+      <svg width="${sW*.045}" height="${sW*.03}" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="${ink}"/><rect x="5" y="5.5" width="3" height="6.5" rx="1" fill="${ink}"/><rect x="10" y="3" width="3" height="9" rx="1" fill="${ink}"/><rect x="15" y="0" width="3" height="12" rx="1" fill="${ink}"/></svg>
+      <svg width="${sW*.042}" height="${sW*.03}" viewBox="0 0 16 12"><path d="M8 11.5 5.6 9a3.4 3.4 0 0 1 4.8 0L8 11.5Zm-4.2-4.3L2.2 5.6a8.2 8.2 0 0 1 11.6 0l-1.6 1.6a5.9 5.9 0 0 0-8.4 0ZM.6 4 0 3.4a11.3 11.3 0 0 1 16 0l-.6.6-1 1a9.9 9.9 0 0 0-12.8 0L.6 4Z" fill="${ink}"/></svg>
+      <svg width="${sW*.065}" height="${sW*.03}" viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3.5" fill="none" stroke="${ink}" stroke-opacity=".4"/><rect x="2" y="2" width="19" height="8" rx="2" fill="${ink}"/><rect x="24" y="4" width="1.6" height="4" rx=".8" fill="${ink}" fill-opacity=".4"/></svg>
+    </span>
+  </div>`;
+}
+
+const tick = (d, bg) => `<i style="display:flex;align-items:center;justify-content:center;flex:none;width:${d}px;height:${d}px;border-radius:50%;background:${bg}"><svg width="${d*.52}" height="${d*.52}" viewBox="0 0 24 24"><path d="M5 12.5 10 17.5 19 7" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></i>`;
+
+(async () => {
+  const cfg = await (await fetch(P.get('c') || 'config.json')).json();
+  const variant = cfg.variants[P.get('v') || Object.keys(cfg.variants)[0]];
+  const frames = variant.frames;
+  const f = frames[idx];
+  const B = { ...BRAND_DEFAULTS, ...(cfg.brand || {}), ...(variant.brand || {}) };
+  const style = variant.style || 'panorama';
+  const drawStatus = cfg.statusBar !== 'included';
+
+  const font = cfg.font || {};
+  const family = font.family ? `'${font.family}'` : 'system-ui';
+  Object.entries(font.files || {}).forEach(([weight, file]) =>
+    document.head.appendChild(el('style', null, `@font-face { font-family: '${font.family}'; font-weight: ${weight}; src: url(${file}); }`)));
+  frame.style.fontFamily = `${family}, -apple-system, 'Segoe UI', Roboto, sans-serif`;
+
+  const shots = [f.shot, f.visual && f.visual.shot].filter(Boolean);
+  const meta = {};
+  for (const s of shots) meta[s] = await loadMeta(s);
+
+  // Per-style look; alternating cycles primary, paper and deep unless a frame sets `theme`.
+  const themes = {
+    primary: { bg: B.primary, ink: '#FFFFFF', accent: B.accent, sub: 'rgba(255,255,255,.82)', blob: 'rgba(255,255,255,.10)', pill: 'glass' },
+    paper: { bg: B.paper, ink: B.deep, accent: B.primary, sub: 'rgba(0,0,0,.58)', blob: 'rgba(0,0,0,.05)', pill: 'solid' },
+    deep: { bg: B.deep, ink: '#FFFFFF', accent: B.accent, sub: 'rgba(255,255,255,.72)', blob: 'rgba(255,255,255,.07)', pill: 'glass' },
+  };
+  let T, bottom;
+  if (style === 'alternating') {
+    T = themes[f.theme || ['primary', 'paper', 'deep'][idx % 3]];
+    frame.style.background = T.bg;
+    bottom = T.bg;
+    const R = W * 1.05;
+    frame.appendChild(el('div', { position: 'absolute', width: px(R), height: px(R), borderRadius: '50%', background: T.blob,
+      left: px(W * 0.38 - R / 2 + (idx % 2 ? W * 0.3 : 0)), top: px(H * (short ? 0.62 : 0.58) - R / 2) }));
+  } else if (style === 'dark') {
+    T = { ink: '#FFFFFF', accent: '#FFFFFF', sub: '#9AA3B2', pill: 'glass' };
+    frame.style.background = B.night;
+    bottom = B.night;
+    frame.appendChild(el('div', { position: 'absolute', inset: 0,
+      background: `radial-gradient(ellipse ${W*0.9}px ${H*0.42}px at 50% ${short ? 66 : 62}%, ${B.primary}55, ${B.primary}00 70%)` }));
+  } else {
+    T = { ink: '#FFFFFF', accent: B.accent, sub: 'rgba(255,255,255,.78)', pill: 'glass' };
+    bottom = B.panorama[2];
+    drawPanorama(frames.length, B);
+  }
+
+  // Copy, measured after the font loads so everything below it sits at the right height.
+  const left = style === 'alternating';
+  const copyTop = pick(style === 'alternating' ? [210, 110] : [220, 120]) * u;
+  const copy = el('div', { top: px(copyTop), left: px(left ? 96 * u : 60 * u), right: px(left ? 96 * u : 60 * u), textAlign: left ? 'left' : 'center', color: T.ink }, null, 'copy');
+  const headSize = pick(style === 'alternating' ? [124, 104] : style === 'dark' ? [114, 100] : [116, 104]) * u;
+  copy.innerHTML =
+    (f.eyebrow && style !== 'dark' ? `<div class="eyebrow" style="font-size:${38*u}px;margin-bottom:${28*u}px;color:${T.accent}">${f.eyebrow}</div>` : '') +
+    `<div class="headline" style="font-size:${headSize}px;${style === 'dark' ? 'font-weight:700;letter-spacing:-0.035em;' : ''}">${(f.headline || '').replace(/<em>/g, `<em style="color:${T.accent}">`)}</div>` +
+    (f.sub ? `<div class="sub" style="font-size:${pick([46, 40])*u}px;color:${T.sub};margin-top:${30*u}px;${left ? '' : 'margin-left:auto;margin-right:auto;'}max-width:${W*0.8}px">${f.sub}</div>` : '');
+  frame.appendChild(copy);
+  await document.fonts.ready;
+  const copyBottom = copyTop + copy.offsetHeight;
+
+  const kind = f.kind || 'phone';
+  if (kind === 'feature') featureFrame();
+  else phoneFrame(kind === 'hero');
+  if (f.note) note();
+
+  function phone({ shot, x, y, w, frameless }) {
+    const m = meta[shot];
+    const bezel = frameless ? 0 : w * (android ? 0.026 : 0.034);
+    const dR = frameless ? w * 0.075 : w * (android ? 0.11 : 0.165);
+    const sW = w - 2 * bezel;
+    const sbh = drawStatus ? sW * 0.12 : 0;
+    const s = sW / m.w;
+    const sH = m.h * s + sbh;
+    const dev = el('div', { position: 'absolute', zIndex: 2, left: px(x), top: px(y), width: px(w), height: px(sH + 2 * bezel), borderRadius: px(dR) }, null, frameless ? '' : 'device');
+    if (frameless) dev.style.boxShadow = `0 0 0 ${2*u}px rgba(255,255,255,.10), 0 80px 160px rgba(0,0,0,.6)`;
+    const scr = el('div', { left: px(bezel), top: px(bezel), width: px(sW), height: px(sH), borderRadius: px(dR - bezel), background: m.bg }, null, 'screen');
+    scr.innerHTML = (drawStatus ? statusBar(sW, sbh, m.dark ? '#F5F5F5' : '#111') : '') + `<img class="shot" src="${shot}" style="top:${sbh}px">`;
+    dev.appendChild(scr);
+    if (!frameless) {
+      const isl = el('div', null, null, 'island');
+      if (android) {
+        const d = sW * 0.04;
+        Object.assign(isl.style, { width: px(d), height: px(d), borderRadius: '50%', left: px((w - d) / 2), top: px(bezel + sW * 0.034) });
+      } else {
+        Object.assign(isl.style, { width: px(sW * 0.29), height: px(sW * 0.085), borderRadius: px(sW), left: px((w - sW * 0.29) / 2), top: px(bezel + sW * 0.026) });
+      }
+      dev.appendChild(isl);
+    }
+    frame.appendChild(dev);
+    return { x, y, bezel, sbh, s, scr, bg: m.bg, shot, dev, visibleH: H - y };
+  }
+
+  // A slice of the real screen lifted off the phone and enlarged; the spot underneath is blanked so it never shows twice.
+  function lift(ph, p) {
+    const k = ph.s * (p.scale || 1.1);
+    const pw = p.w * k, phh = p.h * k;
+    const cx = ph.x + ph.bezel + (p.x + p.w / 2) * ph.s + (p.dx || 0) * u;
+    const cy = ph.y + ph.bezel + ph.sbh + (p.y + p.h / 2) * ph.s + (p.dy || 0) * u;
+    const e = el('div', { width: px(pw), height: px(phh), left: px(cx - pw / 2), top: px(cy - phh / 2), borderRadius: px((p.r || 48) * k),
+      transform: `rotate(${p.rot || 0}deg)`, background: p.bare ? 'transparent' : ph.bg }, `<img src="${ph.shot}" style="width:${meta[ph.shot].w*k}px;left:${-p.x*k}px;top:${-p.y*k}px">`, 'pop');
+    frame.appendChild(e);
+    ph.scr.appendChild(el('div', { position: 'absolute', zIndex: 2, background: ph.bg, left: px(p.x * ph.s), top: px(ph.sbh + p.y * ph.s),
+      width: px(p.w * ph.s), height: px(p.h * ph.s), borderRadius: px((p.r || 48) * ph.s) }));
+  }
+
+  function phoneFrame(hero) {
+    const frameless = style === 'dark';
+    const dW = W * pick(style === 'dark' ? [0.78, 0.70] : style === 'alternating' && !hero ? [0.80, 0.72] : [0.80, 0.74]);
+    let x = (W - dW) / 2;
+    if (style === 'alternating' && !hero) x = f.chips ? W - dW - 30 * u : x + W * 0.09;
+    if (hero) x += W * 0.03;
+    const y = copyBottom + pick(style === 'alternating' ? [300, 220] : [320, 240]) * u;
+    const ph = phone({ shot: f.shot, x, y, w: dW, frameless });
+    if (hero) {
+      ph.dev.style.transform = `rotate(${f.tilt ?? -11}deg)`;
+      ph.dev.style.transformOrigin = '50% 30%';
+    }
+    if (f.pop) lift(ph, f.pop);
+    if (f.chips) chips(ph);
+  }
+
+  function chips(ph) {
+    const fs = pick([42, 36]) * u, ic = fs * 1.5;
+    const start = ph.y + ph.visibleH * (f.chipsAt ?? 0.42);
+    f.chips.forEach((c, i) => frame.appendChild(el('div', { position: 'absolute', zIndex: 7, display: 'flex', alignItems: 'center', gap: px(fs * 0.5),
+      background: '#fff', color: B.deep, fontWeight: 700, whiteSpace: 'nowrap', fontSize: px(fs), borderRadius: px(fs * 2),
+      padding: `${fs*0.55}px ${fs*0.9}px ${fs*0.55}px ${fs*0.55}px`, boxShadow: '0 30px 60px rgba(0,0,0,.22), 0 8px 18px rgba(0,0,0,.12)',
+      left: px(60 * u + (i % 2) * 70 * u), top: px(start + i * pick([152, 132]) * u), transform: `rotate(${i % 2 ? 2 : -2}deg)` },
+      tick(ic, B.primary) + text(c))));
+  }
+
+  // One visual (a shield, or a crop such as a card) and a short list of features; no screen.
+  function featureFrame() {
+    const v = f.visual || { type: 'shield' };
+    const isCrop = v.type === 'crop';
+    const items = (f.items || []).map(text);
+    const row = f.layout === 'row';
+    const cw = W * pick([0.80, 0.74]);
+    const vh = isCrop ? cw * v.h / v.w * 1.32 : pick([600, 420]) * u;
+    const fs = pick(row ? [40, 36] : [48, 40]) * u, d = fs * 1.5, gap = pick([36, 26]) * u;
+    const listH = row ? fs * 2 : items.length * (fs * 0.9 + d) + Math.max(0, items.length - 1) * gap;
+    const spacing = items.length ? pick([130, 90]) * u : 0;
+    const regionTop = copyBottom + pick([100, 70]) * u;
+    const top = regionTop + (H - regionTop - (vh + spacing + listH)) / 2;
+    const cx = W / 2, cy = top + vh / 2;
+    const glass = T.pill === 'glass';
+
+    frame.appendChild(el('div', { position: 'absolute', inset: 0, zIndex: 1,
+      background: `radial-gradient(circle at ${cx}px ${cy}px, ${B.primary}8C, ${B.primary}00 ${vh * 1.1}px),
+                   repeating-radial-gradient(circle at ${cx}px ${cy}px, rgba(255,255,255,0) 0 ${vh*.38}px, ${glass ? 'rgba(160,200,255,.10)' : 'rgba(0,0,0,.05)'} ${vh*.38}px ${vh*.38 + 2*u}px)` }));
+
+    if (isCrop) {
+      const k = cw / v.w, ch = v.h * k;
+      frame.appendChild(el('div', { position: 'absolute', zIndex: 4, overflow: 'hidden', width: px(cw), height: px(ch), left: px(cx - cw / 2), top: px(cy - ch / 2),
+        borderRadius: px((v.r || 60) * k), transform: `perspective(2400px) rotateX(12deg) rotateZ(${v.tilt ?? -9}deg)`,
+        boxShadow: `0 ${70*u}px ${130*u}px rgba(2,11,31,.6), 0 0 0 ${2*u}px rgba(255,255,255,.10)` },
+        `<img src="${v.shot}" style="width:${meta[v.shot].w*k}px;left:${-v.x*k}px;top:${-v.y*k}px">`, 'crop'));
+    } else {
+      frame.appendChild(el('div', { position: 'absolute', zIndex: 4, left: px(cx - vh / 2), top: px(top), width: px(vh), height: px(vh) },
+        `<svg width="${vh}" height="${vh}" viewBox="0 0 100 100"><defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${B.accent}"/><stop offset="1" stop-color="${B.primary}"/></linearGradient>
+          <linearGradient id="sl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+          <filter id="ss" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#020B1F" flood-opacity=".55"/></filter></defs>
+          <path filter="url(#ss)" d="M50 6 86 19v26c0 23-15 41-36 49C29 86 14 68 14 45V19L50 6Z" fill="url(#sg)" stroke="#fff" stroke-opacity=".5" stroke-width="1.2"/>
+          <path d="M50 6 86 19v26c0 4-.5 8-1.5 11.5L14 30V19L50 6Z" fill="url(#sl)"/>
+          <path d="M33 50 45 62 68 38" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>`));
+    }
+
+    if (!items.length) return;
+    const pill = (t) => row
+      ? `<span style="font-weight:600;font-size:${fs}px;color:${glass ? '#E6EAF0' : B.deep};padding:${fs*.5}px ${fs*1.05}px;border-radius:${fs*2}px;background:${glass ? 'rgba(255,255,255,.06)' : '#fff'};box-shadow:inset 0 0 0 ${2*u}px ${glass ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.06)'}">${t}</span>`
+      : `<div style="display:flex;align-items:center;gap:${fs*.55}px;font-weight:700;font-size:${fs}px;color:${glass ? '#fff' : B.deep};background:${glass ? 'rgba(255,255,255,.08)' : '#fff'};padding:${fs*.45}px ${fs*.8}px ${fs*.45}px ${fs*.45}px;border-radius:${fs*2}px;box-shadow:${glass ? `inset 0 0 0 ${2*u}px rgba(255,255,255,.16)` : '0 20px 40px rgba(0,0,0,.10)'}">${tick(d, B.primary)}${t}</div>`;
+    frame.appendChild(el('div', { position: 'absolute', zIndex: 4, top: px(top + vh + spacing), left: px(row ? 0 : (W - W * 0.78) / 2), width: px(row ? W : W * 0.78),
+      display: 'flex', flexDirection: row ? 'row' : 'column', justifyContent: 'center', gap: px(row ? 22 * u : gap) }, items.map(pill).join('')));
+  }
+
+  // A disclaimer line at the foot of the frame, over a fade into the background.
+  function note() {
+    frame.appendChild(el('div', { position: 'absolute', zIndex: 8, left: 0, right: 0, bottom: 0, height: px(H * 0.16),
+      background: `linear-gradient(to bottom, transparent, ${bottom} 72%)` }));
+    frame.appendChild(el('div', { position: 'absolute', zIndex: 9, left: px(120 * u), right: px(120 * u), bottom: px(pick([90, 60]) * u),
+      textAlign: 'center', color: style === 'alternating' && T.pill === 'solid' ? 'rgba(0,0,0,.5)' : 'rgba(255,255,255,.55)', fontWeight: 500, fontSize: px(pick([32, 28]) * u), lineHeight: 1.4 }, f.note));
+  }
+
+  // One wide strip behind every frame, offset per frame so neighbours line up on the store page.
+  function drawPanorama(N, B) {
+    const PW = W * N;
+    const [c0, c1, c2] = B.panorama;
+    const pano = el('div', { position: 'absolute', top: 0, height: '100%', width: px(PW), left: px(-idx * W) });
+    pano.innerHTML = `
+<svg width="${PW}" height="${H}" viewBox="0 0 ${PW} ${H}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c0}"/><stop offset=".45" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${B.primary}" stop-opacity=".55"/><stop offset="1" stop-color="${B.primary}" stop-opacity="0"/></radialGradient>
+    <linearGradient id="ribbon" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="${B.accent}" stop-opacity="0"/><stop offset=".15" stop-color="${B.accent}" stop-opacity=".30"/>
+      <stop offset=".5" stop-color="${B.accent}" stop-opacity=".22"/><stop offset=".85" stop-color="${B.accent}" stop-opacity=".30"/>
+      <stop offset="1" stop-color="${B.accent}" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .05 0"/></filter>
+  </defs>
+  <rect width="${PW}" height="${H}" fill="url(#bg)"/>
+  ${Array.from({ length: N }, (_, i) => `<ellipse cx="${(i + .5) * W}" cy="${H * (.62 + (i % 2) * .08)}" rx="${W * .75}" ry="${H * .32}" fill="url(#glow)"/>`).join('')}
+  <path d="M0 ${H*.52} C ${PW*.12} ${H*.30}, ${PW*.22} ${H*.78}, ${PW*.36} ${H*.55} S ${PW*.58} ${H*.28}, ${PW*.70} ${H*.50} S ${PW*.90} ${H*.80}, ${PW} ${H*.46}"
+        fill="none" stroke="url(#ribbon)" stroke-width="${170*u}" stroke-linecap="round"/>
+  <path d="M0 ${H*.58} C ${PW*.12} ${H*.36}, ${PW*.22} ${H*.84}, ${PW*.36} ${H*.61} S ${PW*.58} ${H*.34}, ${PW*.70} ${H*.56} S ${PW*.90} ${H*.86}, ${PW} ${H*.52}"
+        fill="none" stroke="${B.accent}" stroke-opacity=".18" stroke-width="${6*u}"/>
+  <rect width="${PW}" height="${H}" filter="url(#grain)"/>
+</svg>`;
+    frame.appendChild(pano);
+  }
+})();
+</script>
+</body>
+</html>

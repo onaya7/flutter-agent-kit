@@ -81,6 +81,7 @@ These come from the kit and are installed per agent, not stored in this repo:
 - Workflow: `feature` (load, start, review, test, explain, handoff, complete), `cleanup`, `research`
 - Building: `add-feature`, `add-route`, `setup-go-router`, `paginate-list`, `add-picker-sheet`,
   `codegen`, `ship-flavor`
+- Release: `store-screenshots`
 - The kit itself: `sync-app`, `update-kit`
 
 Claude Code also gets the kit's review agents: `code-scanner`, `refactor-scanner` and

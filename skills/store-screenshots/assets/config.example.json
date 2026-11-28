@@ -1,0 +1,54 @@
+{
+  "name": "myapp-screenshots",
+  "brand": {
+    "primary": "#3D5AFE",
+    "accent": "#AFC0FF",
+    "deep": "#0E1440",
+    "paper": "#F2F3F8",
+    "night": "#08090B",
+    "panorama": ["#070B26", "#141E5C", "#2A3FB8"]
+  },
+  "font": {
+    "family": "AppFont",
+    "files": {
+      "500": "../myapp/assets/fonts/AppFont-Medium.ttf",
+      "700": "../myapp/assets/fonts/AppFont-Bold.ttf",
+      "800": "../myapp/assets/fonts/AppFont-ExtraBold.ttf"
+    }
+  },
+  "statusBar": "draw",
+  "variants": {
+    "1": {
+      "style": "panorama",
+      "frames": [
+        { "kind": "hero", "shot": "../myapp/test/screens/goldens/home.png", "eyebrow": "One app", "headline": "Everything you need,<br><em>in one place</em>" },
+        { "kind": "feature", "eyebrow": "Security", "headline": "Security,<br><em>built in</em>",
+          "visual": { "type": "shield" },
+          "items": ["PIN to approve payments", { "ios": "Face ID and Touch ID", "android": "Fingerprint and face unlock" }, "Verified accounts", "Locks when you step away"] },
+        { "shot": "../myapp/test/screens/goldens/list.png", "eyebrow": "Activity", "headline": "Every payment,<br><em>accounted for</em>",
+          "pop": { "x": 68, "y": 834, "w": 1030, "h": 690, "r": 56, "scale": 1.08, "rot": 2, "dx": 16, "dy": -6 } },
+        { "kind": "feature", "eyebrow": "Card", "headline": "A card for<br><em>online payments</em>",
+          "visual": { "type": "crop", "shot": "../myapp/test/screens/goldens/card.png", "x": 56, "y": 420, "w": 1058, "h": 676, "r": 70 },
+          "items": ["Fund it from your wallet", "Freeze and unfreeze anytime"] }
+      ]
+    },
+    "2": {
+      "style": "alternating",
+      "frames": [
+        { "shot": "../myapp/test/screens/goldens/home.png", "headline": "Everything you need,<br><em>in one place</em>", "sub": "One short supporting sentence." },
+        { "shot": "../myapp/test/screens/goldens/pin.png", "headline": "Security<br><em>you control</em>", "sub": "One short supporting sentence.",
+          "chips": ["PIN for payments", "Biometric sign-in"], "chipsAt": 0.42 }
+      ]
+    },
+    "3": {
+      "style": "dark",
+      "frames": [
+        { "kind": "feature", "headline": "One app.<br>Every move.", "sub": "One short supporting sentence.", "layout": "row",
+          "visual": { "type": "crop", "shot": "../myapp/test/screens/goldens/dark/card.png", "x": 56, "y": 420, "w": 1058, "h": 676, "r": 70, "tilt": -10 },
+          "items": ["Save", "Invest", "Spend", "Pay"] },
+        { "shot": "../myapp/test/screens/goldens/dark/invest.png", "headline": "Invest with<br>clear risk labels",
+          "note": "Investments carry risk. Their value can go down as well as up." }
+      ]
+    }
+  }
+}

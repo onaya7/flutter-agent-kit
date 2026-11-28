@@ -10,6 +10,7 @@ whichever AI coding agent you use. It grows when you tell your agent "add this t
 | `new-app` | Creates an app with FVM-pinned Flutter, three flavors, clean architecture + bloc, DI, networking, theming, routing, tests and CI. It also writes `AGENTS.md`, path-scoped rules and Claude Code settings. |
 | `feature`, `cleanup`, `research` | The workflow around the code: a spec in `context/`, built phase by phase, reviewed, tested, handed off between sessions and recorded |
 | `add-feature`, `add-route`, `paginate-list`, `add-picker-sheet`, `codegen`, `ship-flavor` | Everyday procedures inside an app |
+| `store-screenshots` | App Store and Play Store listing screenshots rendered locally from the app's real screens |
 | `update-kit` | Moves a pattern from the app you're working in into the kit |
 | `sync-app` | Brings an app created earlier up to date with the kit |
 | `adopt-app` | Brings an app that wasn't created from the kit onto it |

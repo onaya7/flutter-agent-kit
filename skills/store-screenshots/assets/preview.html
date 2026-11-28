@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Store screenshots</title>
+<style>
+  body { margin: 0; background: #E9EDF3; font: 600 14px -apple-system, 'Segoe UI', sans-serif; color: #334; }
+  h2 { margin: 20px 24px 8px; }
+  .row { display: flex; padding: 0 24px 12px; }
+  .row img { height: 520px; display: block; }
+</style>
+<div id="all"></div>
+<script>
+// Shows each variant's sets side by side, as they sit on a store listing: preview.html?c=<config>&o=<output dir>&v=<variant>.
+(async () => {
+  const q = new URLSearchParams(location.search);
+  const cfg = await (await fetch(q.get('c') || 'config.json')).json();
+  const out = q.get('o') || 'output';
+  const sizes = cfg.sizes || [{ name: 'ios-6.9' }, { name: 'android-phone' }];
+  const only = q.get('v');
+  for (const v of only ? [only] : Object.keys(cfg.variants)) {
+    const n = cfg.variants[v].frames.length;
+    for (const s of sizes) {
+      const imgs = Array.from({ length: n }, (_, i) => `<img src="${out}/${v}/${s.name}/${String(i + 1).padStart(2, '0')}.png">`).join('');
+      all.insertAdjacentHTML('beforeend', `<h2>Variant ${v} · ${s.name}</h2><div class="row">${imgs}</div>`);
+    }
+  }
+})();
+</script>
